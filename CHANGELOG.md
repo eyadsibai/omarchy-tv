@@ -4,7 +4,7 @@ All notable changes to omarchy-tv. Versions follow [Semantic Versioning](https:/
 the version lives in `.config/omarchy/plugins/eyad.tv/manifest.json`, and each release is
 tagged `vX.Y.Z`.
 
-## [Unreleased] — 0.2.0
+## [0.2.0] — 2026-11-29
 
 ### Changed
 - `tv-check` is now the only M3U parser. The `tv` launcher reads channels from
@@ -37,5 +37,5 @@ tagged `vX.Y.Z`.
   script with grouped uosc menus, banner, favorites, recent, reconnects, PiP and
   instant Hyprland swap, and the `eyad.tv` Omarchy bar widget.
 
-[Unreleased]: https://github.com/eyadsibai/omarchy-tv/compare/v0.1.0...HEAD
+[0.2.0]: https://github.com/eyadsibai/omarchy-tv/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eyadsibai/omarchy-tv/releases/tag/v0.1.0
