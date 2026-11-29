@@ -1,0 +1,9 @@
+#EXTM3U
+# Sample public-domain / free-to-air news streams.
+# Copy to ~/.config/tv/tv.m3u (or point $TV_M3U at your own M3U playlist).
+#EXTINF:-1 group-title="English - News",Al Jazeera English (1080p)
+https://live-hls-web-aje.getaj.net/AJE/index.m3u8
+#EXTINF:-1 group-title="English - News",DW English (1080p)
+https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8
+#EXTINF:-1 group-title="English - Documentary",NASA TV Public (720p)
+https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8

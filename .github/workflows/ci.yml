@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install mpv and shellcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv shellcheck
+      - name: Lint and run unit + mpv integration tests
+        run: |
+          shellcheck .local/bin/tv install.sh tests/parsers.sh
+          uvx ruff check .local/bin/tv-check tests/
+          tests/parsers.sh
+          uv run --no-project --python ">=3.12" python -B -m unittest discover -s tests -v
