@@ -235,7 +235,9 @@ case "${1:-}" in
     query="$1"; shift; chosen=1
     if [[ "$query" =~ ^[0-9]+$ ]]; then
       count="$(list_channels | wc -l)"
-      [ "$query" -ge 1 ] && [ "$query" -le "$count" ] || die "channel $query is out of range (1-$count)"
+      if [ "$query" -lt 1 ] || [ "$query" -gt "$count" ]; then
+        die "channel $query is out of range (1-$count)"
+      fi
       start_index=$((10#$query - 1))
     else
       idx="$(index_of_name "$query")"
