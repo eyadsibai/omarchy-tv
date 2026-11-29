@@ -36,3 +36,34 @@ jobs:
           test -L "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
           ./install.sh --uninstall
           test ! -e "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
+
+  arch-package:
+    # Builds the AUR package from this checkout (in place of the release tarball),
+    # installs it, and plays the sample playlist's metadata through the packaged files.
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools and dependencies
+        run: pacman -Syu --noconfirm --needed base-devel mpv ffmpeg curl python
+      - name: Build the package
+        run: |
+          version=$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)
+          useradd -m builder
+          mkdir /tmp/pkg && cp packaging/aur/PKGBUILD packaging/aur/omarchy-tv.install /tmp/pkg/
+          tar --exclude=.git --transform "s|^\.|omarchy-tv-$version|" -czf "/tmp/pkg/omarchy-tv-$version.tar.gz" .
+          chown -R builder /tmp/pkg
+          su builder -c 'cd /tmp/pkg && makepkg --nodeps'
+      - name: Install and smoke-test it
+        run: |
+          pacman -U --noconfirm /tmp/pkg/omarchy-tv-*.pkg.tar.zst
+          su builder -c '
+            set -e
+            mkdir -p ~/.config/tv && cp /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/
+            tv --list
+            tv-check --dump --json >/dev/null
+            timeout 20 mpv --no-config --idle=yes --vo=null --ao=null --msg-level=all=error \
+              --script=/usr/share/omarchy-tv/mpv/tv \
+              --script-opts=tv-playlist=$HOME/.config/tv/tv.m3u,tv-dump=/tmp/dump.tsv
+            test "$(wc -l < /tmp/dump.tsv)" -eq "$(grep -c "^#EXTINF" ~/.config/tv/tv.m3u)"
+          '

@@ -64,6 +64,18 @@ While TV runs, the Omarchy bar widget shows the live channel: click to search ev
 
 ## Install
 
+### Arch Linux (AUR)
+
+```sh
+yay -S omarchy-tv        # or paru, or any AUR helper
+mkdir -p ~/.config/tv && cp /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/   # or your own playlist
+tv
+```
+
+Optional: `systemctl --user enable --now tv-check.timer` for weekly dead-channel pruning. On Omarchy, add the bar widget with `ln -s /usr/share/omarchy-tv/omarchy-plugin/eyad.tv ~/.config/omarchy/plugins/`. To change the mpv profile or script, copy `/usr/share/omarchy-tv/mpv` to `~/.config/mpv/tv`; `tv` uses your copy when there is one.
+
+### From the git checkout
+
 ```sh
 git clone https://github.com/eyadsibai/omarchy-tv.git ~/dev/omarchy-tv
 ~/dev/omarchy-tv/install.sh
@@ -91,6 +103,7 @@ windowrule = float on, pin on, size 480 270, move (monitor_w-496) 52, opacity 1.
 | `.config/mpv/tv/tv.conf` | The `[tv]` mpv profile |
 | `.config/mpv/tv/tv/` | The mpv script: `main.lua` plus modules for channels, menus, banner, playback and keys. Script options are documented in `options.lua` |
 | `.config/omarchy/plugins/eyad.tv/` | The bar widget |
+| `packaging/aur/` | The AUR package (`PKGBUILD`) and `release.sh`, which publishes a tagged version |
 
 ## Security note
 

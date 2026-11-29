@@ -18,7 +18,8 @@
 # Playlist: $TV_M3U (default ~/.config/tv/tv.m3u), which nothing here writes to. mpv plays
 # tv-check's copy of it without the pruned channels (~/.local/state/tv/playing.m3u),
 # rebuilt on every start. Player behaviour is the [tv] profile in
-# ~/.config/mpv/tv/tv.conf plus the mpv script in ~/.config/mpv/tv/tv/.
+# tv.conf plus the mpv script in tv/, both in ~/.config/mpv/tv/ (install.sh or Stow),
+# or /usr/share/omarchy-tv/mpv/ (the omarchy-tv package); $TV_MPV_DIR overrides.
 # The grouped channel menu needs uosc (Arch: mpv-uosc). When the mpv config doesn't
 # autoload it, tv loads $TV_UOSC (default /usr/share/mpv/scripts/uosc) for TV only.
 #
@@ -194,9 +195,31 @@ EOF
     exit 0 ;;
 esac
 
-[ -r "$PLAYLIST" ] || die "playlist not found: $PLAYLIST"
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+MPV_DIR="${MPV_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/mpv}"
 
-TV_CHECK="$(cd "$(dirname "$0")" && pwd)/tv-check"
+# Where the [tv] profile and the mpv script are: your mpv config first (install.sh,
+# Stow, or your own copy), then the package's, then a git checkout's.
+TV_MPV="${TV_MPV_DIR:-}"
+if [ -z "$TV_MPV" ]; then
+  for dir in "$MPV_DIR/tv" "$SELF_DIR/../share/omarchy-tv/mpv" "$SELF_DIR/../../.config/mpv/tv"; do
+    if [ -r "$dir/tv.conf" ] && [ -r "$dir/tv/main.lua" ]; then TV_MPV="$(cd "$dir" && pwd)"; break; fi
+  done
+fi
+
+if [ ! -r "$PLAYLIST" ]; then
+  sample=""
+  for f in "$SELF_DIR/../share/omarchy-tv/examples/tv.m3u" "$SELF_DIR/../../examples/tv.m3u"; do
+    if [ -r "$f" ]; then sample="$(cd "$(dirname "$f")" && pwd)/tv.m3u"; break; fi
+  done
+  msg="playlist not found: $PLAYLIST (put your M3U playlist there, or set \$TV_M3U)"
+  if [ -n "$sample" ]; then
+    msg="$msg"$'\n'"to try the sample first: mkdir -p \"$(dirname "$PLAYLIST")\" && cp $sample \"$PLAYLIST\""
+  fi
+  die "$msg"
+fi
+
+TV_CHECK="$SELF_DIR/tv-check"
 case "${1:-}" in
   -h|--help|--check) ;;
   *)
@@ -257,8 +280,9 @@ if [ -n "$PIP" ] && pip_sock="$(role_socket pip)"; then
   fi
 fi
 
-# Load the [tv] profile here rather than from mpv.conf, so mpv.conf stays untouched.
-args=("--include=~~/tv/tv.conf" --profile=tv "--playlist=$PLAYING")
+[ -n "$TV_MPV" ] || die "can't find the mpv profile (tv.conf and tv/main.lua) in $MPV_DIR/tv or /usr/share/omarchy-tv/mpv"
+# Load the [tv] profile and script here rather than from mpv.conf, so mpv.conf stays untouched.
+args=("--include=$TV_MPV/tv.conf" --profile=tv "--script=$TV_MPV/tv" "--playlist=$PLAYING")
 # For `tv --ctl`; one TV at a time owns it.
 mkdir -p "$RUN_DIR"
 args+=("--input-ipc-server=$SOCKET" "--script-opts-append=tv-launcher=$0" "--script-opts-append=tv-check=$TV_CHECK")
@@ -276,7 +300,6 @@ font="${TV_FONT-$(omarchy-font-current 2>/dev/null || true)}"
 # playlist picker. Use the mpv config's uosc when it autoloads one, else load the
 # installed copy, replacing mpv's OSC and OSD bar as uosc expects. Either way its
 # icon font has to be in mpv's fonts dir, or every icon is drawn as its name.
-MPV_DIR="${MPV_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/mpv}"
 UOSC="${TV_UOSC:-/usr/share/mpv/scripts/uosc}"
 uosc_fonts="${UOSC%/scripts/*}/fonts"
 autoloaded=""
