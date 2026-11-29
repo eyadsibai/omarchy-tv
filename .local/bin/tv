@@ -18,7 +18,7 @@
 # Playlist: $TV_M3U (default ~/.config/tv/tv.m3u), which nothing here writes to. mpv plays
 # tv-check's copy of it without the pruned channels (~/.local/state/tv/playing.m3u),
 # rebuilt on every start. Player behaviour is the [tv] profile in
-# ~/.config/mpv/tv/tv.conf plus ~/.config/mpv/tv/tv.lua.
+# ~/.config/mpv/tv/tv.conf plus the mpv script in ~/.config/mpv/tv/tv/.
 # The grouped channel menu needs uosc (Arch: mpv-uosc). When the mpv config doesn't
 # autoload it, tv loads $TV_UOSC (default /usr/share/mpv/scripts/uosc) for TV only.
 #
@@ -53,32 +53,11 @@ usage() { sed -n '2,/^$/p' "$0" | sed -e 's/^# \{0,1\}//' -e '/^$/d'; }
 die() { printf 'tv: %s\n' "$1" >&2; exit 1; }
 
 # Prints one line per channel of $PLAYING: N<TAB>group<TAB>name<TAB>url, numbered the way mpv
-# numbers playlist entries (every non-comment, non-blank line is one entry).
+# numbers playlist entries. tv-check is the only playlist parser (the mpv script uses it too);
+# its output is read once per run, into $CHANNELS (callers run in subshells).
+CHANNELS=""
 list_channels() {
-  awk '
-    function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
-    { sub(/\r$/, "") }
-    /^#EXTINF/ {
-      # name = text after the first comma outside a quoted attribute value (a
-      # plain first-comma split breaks on values containing commas). tv.lua and
-      # tv-check use the same rule; tests/parsers.sh checks they agree.
-      title = ""; quoted = 0
-      for (i = 1; i <= length($0); i++) {
-        ch = substr($0, i, 1)
-        if (ch == "\"") quoted = !quoted
-        else if (ch == "," && !quoted) { title = trim(substr($0, i + 1)); break }
-      }
-      # iptv-org uses "A;B" for multi-category channels; file them under the first
-      group = ""
-      if (match($0, /group-title="[^"]*"/)) group = substr($0, RSTART + 13, RLENGTH - 14)
-      sub(/;.*/, "", group); group = trim(group)
-      next
-    }
-    /^[[:space:]]*$/ || /^#/ { next }
-    { n++; url = trim($0)
-      printf "%d\t%s\t%s\t%s\n", n, (group == "" ? "Other" : group), (title == "" ? url : title), url
-      title = ""; group = "" }
-  ' "$PLAYING"
+  if [ -n "$CHANNELS" ]; then printf '%s\n' "$CHANNELS"; fi
 }
 
 # 1-based channel number for a URL, or nothing. The awk never exits early: closing
@@ -126,7 +105,7 @@ s.sendall((json.dumps({"command": ["script-message", "tv-" + sys.argv[2], *sys.a
 # The bar polls --bar every few seconds, so it and --ctl skip the channel list.
 case "${1:-}" in
   --bar)
-    # tv.lua writes now.json (pip.json for the corner TV) on every channel change
+    # The mpv script writes now.json (pip.json for the corner TV) on every channel change
     # and removes it on quit; a crash leaves it behind, so its pid has to be alive too.
     now="$RUN_DIR/now.json"
     if [ "${2:-}" = --pip ]; then now="$RUN_DIR/pip.json"; fi
@@ -217,10 +196,12 @@ esac
 
 [ -r "$PLAYLIST" ] || die "playlist not found: $PLAYLIST"
 
-TV_CHECK="$(dirname "$0")/tv-check"
+TV_CHECK="$(cd "$(dirname "$0")" && pwd)/tv-check"
 case "${1:-}" in
   -h|--help|--check) ;;
-  *) PLAYING="$("$TV_CHECK" --sync -p "$PLAYLIST")" || die "could not build the channel list from $PLAYLIST" ;;
+  *)
+    PLAYING="$("$TV_CHECK" --sync -p "$PLAYLIST")" || die "could not build the channel list from $PLAYLIST"
+    CHANNELS="$("$TV_CHECK" --dump -p "$PLAYING")" || die "could not read the channel list $PLAYING" ;;
 esac
 
 start_index=""   # 0-based, for --playlist-start
@@ -277,9 +258,9 @@ fi
 args=("--include=~~/tv/tv.conf" --profile=tv "--playlist=$PLAYING")
 # For `tv --ctl`; one TV at a time owns it.
 mkdir -p "$RUN_DIR"
-args+=("--input-ipc-server=$SOCKET" "--script-opts-append=tv-launcher=$0")
+args+=("--input-ipc-server=$SOCKET" "--script-opts-append=tv-launcher=$0" "--script-opts-append=tv-check=$TV_CHECK")
 # The corner TV: muted, its own app id (the hypr package floats and pins it), and
-# tv.lua's pip mode, which keeps the main TV's state alone.
+# the mpv script's pip mode, which keeps the main TV's state alone.
 if [ -n "$PIP" ]; then
   args+=(--wayland-app-id=mpv-tv-pip --mute=yes --script-opts-append=tv-pip=yes)
 fi
@@ -288,7 +269,7 @@ font="${TV_FONT-$(omarchy-font-current 2>/dev/null || true)}"
 [ -n "$font" ] && args+=("--osd-font=$font")
 [ -n "$start_index" ] && args+=("--playlist-start=$start_index")
 
-# uosc draws the grouped channel menu; without it tv.lua falls back to mpv's flat
+# uosc draws the grouped channel menu; without it the mpv script falls back to mpv's flat
 # playlist picker. Use the mpv config's uosc when it autoloads one, else load the
 # installed copy, replacing mpv's OSC and OSD bar as uosc expects. Either way its
 # icon font has to be in mpv's fonts dir, or every icon is drawn as its name.

@@ -14,7 +14,7 @@ import qs.Ui
 // sound, swap the two, or close it. Scroll changes channel, middle-click goes
 // back to the last one, right-click opens TV's own channel menu.
 //
-// tv.lua writes what this shows ($XDG_RUNTIME_DIR/tv/now.json, channels.json);
+// The tv mpv script writes what this shows ($XDG_RUNTIME_DIR/tv/now.json, channels.json);
 // commands go back through `tv --ctl`.
 Panel {
   id: root
@@ -154,7 +154,7 @@ Panel {
       }
     }
   }
-  // tv.lua replaces role files atomically, which inotify on the file path can
+  // The mpv script replaces role files atomically, which inotify on the file path can
   // miss; in-process reloads cost no subprocesses when TV isn't running.
   Timer {
     interval: root.opened ? 1000 : 3000

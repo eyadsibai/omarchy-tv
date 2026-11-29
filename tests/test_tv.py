@@ -20,7 +20,7 @@ import wave
 ROOT = Path(__file__).resolve().parents[1]
 CHECK = ROOT / ".local/bin/tv-check"
 TV = ROOT / ".local/bin/tv"
-LUA = ROOT / ".config/mpv/tv/tv.lua"
+LUA = ROOT / ".config/mpv/tv/tv"
 
 
 class Fixture(unittest.TestCase):
@@ -565,6 +565,24 @@ mp.add_timeout(5, function() mp.command('quit') end)
         self.assertEqual((data["number"], data["name"], data["category"], data["language"]),
                          (1, "Film", "Movies", "English"))
         self.assertFalse(now.exists())
+
+    def test_languages_come_from_the_options_with_no_default(self):
+        self.playlist.write_text(f'#EXTM3U\n#EXTINF:-1 group-title="Shahid - Drama",Show\n{self.audio}\n')
+        now = self.run_dir / "tv" / "now.json"
+        probe = self.script("now.lua", "mp.register_event('file-loaded', function()\n"
+                            "  mp.add_timeout(0.2, function()\n"
+                            f"    local f = io.open({json.dumps(str(now))}) print('now ' .. f:read('*a')) f:close()\n"
+                            "    mp.command('quit')\n  end)\nend)\n")
+
+        def language(options):
+            proc = self.play(options, extra=["--idle=yes", probe, "--msg-level=all=warn,tv=info,now=info"])
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            line = next(x for x in proc.stdout.splitlines() if x.startswith("[now] now "))
+            return json.loads(line.removeprefix("[now] now ")).get("language")
+
+        self.assertIsNone(language(""))
+        self.assertEqual(language(",tv-default_language=Arabic"), "Arabic")
+        self.assertEqual(language(",tv-languages=shahid:Arabic"), "Arabic")
 
     def test_channel_menu_without_uosc_opens_mpv_playlist_picker(self):
         options = subprocess.run(["mpv", "--list-options"], capture_output=True, text=True, check=False).stdout

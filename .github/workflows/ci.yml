@@ -7,15 +7,31 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Install mpv and shellcheck
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends mpv shellcheck
-      - name: Lint and run unit + mpv integration tests
+      - name: Install mpv and the linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mpv shellcheck lua-check qt6-declarative-dev-tools
+      - name: Lint
         run: |
           shellcheck .local/bin/tv install.sh tests/parsers.sh
           uvx ruff check .local/bin/tv-check tests/
+          luacheck .config/mpv/tv/tv
+          # Quickshell and the Omarchy shell modules aren't installed here, so only
+          # syntax and type errors count, not unresolved imports.
+          /usr/lib/qt6/bin/qmllint --unqualified disable --import disable .config/omarchy/plugins/eyad.tv/Panel.qml
+          python3 -m json.tool .config/omarchy/plugins/eyad.tv/manifest.json >/dev/null
+      - name: Unit and mpv integration tests
+        run: |
           tests/parsers.sh
           uv run --no-project --python ">=3.12" python -B -m unittest discover -s tests -v
+      - name: Install and uninstall into a scratch home
+        run: |
+          export HOME="$(mktemp -d)"
+          ./install.sh --no-restart
+          test -L "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
+          ./install.sh --uninstall
+          test ! -e "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
