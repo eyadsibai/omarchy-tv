@@ -118,8 +118,8 @@ local function open_menu(menu)
         util.osd('Playlist is empty')
         return
     end
-    -- One value only: older mpv (0.37) also returns a nil error, which commandv rejects.
-    if not mp.commandv('script-message-to', 'uosc', 'open-menu', utils.format_json(menu)) then
+    -- (…) keeps one value: older mpv (0.37) also returns a nil error, which commandv rejects.
+    if not mp.commandv('script-message-to', 'uosc', 'open-menu', (utils.format_json(menu))) then
         select_playlist()
     end
 end
@@ -183,7 +183,7 @@ mp.register_script_message('menu-event', function(json)
         for name, build in pairs(menu_builders) do
             if not menu_type or menu_type == name then
                 local m = build()
-                if m then mp.commandv('script-message-to', 'uosc', 'update-menu', utils.format_json(m)) end
+                if m then mp.commandv('script-message-to', 'uosc', 'update-menu', (utils.format_json(m))) end
             end
         end
     end
