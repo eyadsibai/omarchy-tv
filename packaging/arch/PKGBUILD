@@ -1,4 +1,6 @@
 # Maintainer: Eyad Sibai <https://github.com/eyadsibai>
+# Build and install from this folder with `makepkg -si`; it downloads the tagged release
+# from GitHub. For a new release, bump pkgver and update sha256sums (updpkgsums).
 pkgname=omarchy-tv
 pkgver=0.2.0
 pkgrel=1
@@ -13,7 +15,7 @@ optdepends=(
 )
 install=omarchy-tv.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('9f1eeed1db29fb43d44ae367c32965b9d52963267b073975b79565b71f5b711f')
 
 package() {
   cd "$pkgname-$pkgver"
