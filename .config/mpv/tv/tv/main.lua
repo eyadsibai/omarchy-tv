@@ -50,7 +50,10 @@ local banner = require 'banner'
 require 'playback'
 require 'keys'
 
-channels.refresh_meta()
+-- The playlist metadata is read on the first channel's on_load hook (which mpv
+-- waits for), not here: running tv-check while the script loads would hold up
+-- its key bindings and events, and older mpv (0.37) starts playing without
+-- waiting for scripts to finish loading.
 channels.refresh_health()
 state.load_lists()
 banner.load_theme()
@@ -60,6 +63,7 @@ end)
 
 -- Test hook (tests/parsers.sh): the metadata as read through tv-check, then quit.
 if o.dump ~= '' then
+    channels.refresh_meta()
     local f = assert(io.open(util.expand(o.dump), 'w'))
     for url, e in pairs(channels.meta.by_url) do
         f:write(e.group, '\t', e.title, '\t', url, '\n')

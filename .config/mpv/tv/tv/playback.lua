@@ -68,6 +68,7 @@ local function playlist_title(pos)
 end
 
 mp.register_event('start-file', function()
+    channels.refresh_meta()   -- usually already read by on_load, which ran first
     local pos = mp.get_property_number('playlist-pos') or -1
     current.pos = pos
     current.title = pos >= 0 and playlist_title(pos) or nil
