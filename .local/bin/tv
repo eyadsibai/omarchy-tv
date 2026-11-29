@@ -214,7 +214,7 @@ if [ ! -r "$PLAYLIST" ]; then
   done
   msg="playlist not found: $PLAYLIST (put your M3U playlist there, or set \$TV_M3U)"
   if [ -n "$sample" ]; then
-    msg="$msg"$'\n'"to try the sample first: mkdir -p \"$(dirname "$PLAYLIST")\" && cp $sample \"$PLAYLIST\""
+    msg="$msg"$'\n'"to try the sample first: mkdir -p $(printf %q "$(dirname "$PLAYLIST")") && cp -n $(printf %q "$sample") $(printf %q "$PLAYLIST")"
   fi
   die "$msg"
 fi

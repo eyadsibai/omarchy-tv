@@ -360,7 +360,7 @@ class LauncherTests(Fixture):
                               timeout=5, check=False)
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn(f"playlist not found: {self.playlist}", proc.stderr)
-        self.assertIn(f"cp {prefix}/share/omarchy-tv/examples/tv.m3u", proc.stderr)
+        self.assertIn(f"cp -n {prefix}/share/omarchy-tv/examples/tv.m3u {self.playlist}", proc.stderr)
 
     def test_installed_uosc_is_loaded_for_tv_with_its_fonts(self):
         self.touch(self.uosc / "main.lua")

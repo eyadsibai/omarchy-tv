@@ -27,10 +27,15 @@ cp "$here/omarchy-tv.install" "$work/"
 
 cd "$work"
 git add PKGBUILD .SRCINFO omarchy-tv.install
-if git diff --cached --quiet; then
+if ! git diff --cached --quiet; then
+  git commit -m "Update to $version"
+fi
+# Push whatever the AUR doesn't have yet: this commit, or one left by an earlier
+# --dry-run or failed push. A new AUR package has no master branch yet.
+git fetch -q origin 2>/dev/null || true
+if git rev-parse -q --verify origin/master >/dev/null && [ -z "$(git log origin/master..HEAD --oneline)" ]; then
   echo "AUR package already at $version"; exit 0
 fi
-git commit -m "Update to $version"
 if [ "$dry_run" = --dry-run ]; then
   echo "Committed in $work; not pushed (--dry-run)"
 else

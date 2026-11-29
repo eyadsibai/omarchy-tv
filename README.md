@@ -68,7 +68,7 @@ While TV runs, the Omarchy bar widget shows the live channel: click to search ev
 
 ```sh
 yay -S omarchy-tv        # or paru, or any AUR helper
-mkdir -p ~/.config/tv && cp /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/   # or your own playlist
+mkdir -p ~/.config/tv && cp -n /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/   # or your own playlist
 tv
 ```
 
