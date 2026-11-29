@@ -1,0 +1,73 @@
+-- tv — "TV mode" for mpv. Loaded only by the [tv] profile in tv.conf
+-- (script=~~/tv/tv), so none of this touches normal video playback.
+--
+-- What it adds on top of a plain playlist:
+--   * Per-channel HTTP headers. mpv ignores the #EXTVLCOPT:http-referrer /
+--     http-user-agent lines (and the http-referrer="…" EXTINF attributes) that
+--     iptv-org playlists rely on; without them many channels never load. tv-check,
+--     the one playlist parser, reads them and they're applied per file on load.
+--   * Signed URLs (tv-resolve="…" EXTINF attribute): a fresh tokenized link is
+--     fetched each time the channel opens or reconnects.
+--   * Channel menus (uosc): ENTER or c files channels under tidy categories
+--     (News, Movies, Kids & Family…) with Favorites and Recent on top; / lists
+--     them all with the search open. Names drop "(1080p)"; "[Geo-blocked]" and
+--     "[Not 24/7]" become tags. Falls back to mpv's built-in select.lua.
+--   * Favorites (s, or Ctrl+S on a menu row) and the last channel (TAB).
+--   * A channel banner (logo, number, name, category, language), and uosc's
+--     colours, from the Omarchy theme; both follow a theme change while playing.
+--   * $XDG_RUNTIME_DIR/tv/now.json for the Omarchy bar (`tv --bar`), and script
+--     messages tv-menu / tv-next / tv-prev / tv-last / tv-star / tv-play / tv-mute /
+--     tv-unmute / tv-quit for `tv --ctl`.
+--   * A second, corner TV (`tv --pip`, pip=yes): it leaves the main TV's last
+--     channel, recent list and bar files alone and writes pip.json instead. In
+--     either, a moves the sound to the other TV (or back) and x swaps the two TVs:
+--     their windows trade places and roles (`tv --swap`), no stream reopens. In the
+--     main TV, w opens the channel playing in the corner TV (or switches the open
+--     one), and Shift+ENTER or Shift+click on a menu row opens that channel there.
+--   * Remote-style channel numbers: type digits (0-9 / keypad), ENTER or a
+--     short pause jumps to that channel.  r reloads the current channel.
+--     PGUP/PGDN change channel, / or Shift+ENTER searches all channels,
+--     -/+ change the volume and M mutes.
+--   * Auto-reconnect when a live stream drops (EOF on a stream that should
+--     never end), a few times per channel before stopping (r tries again).
+--   * Dead-channel guard: a failing channel is skipped with an OSD note (after
+--     one retry if tv-check last saw it alive), but a long run of failures
+--     (network down) stops zapping instead of looping through the whole list.
+--   * Remembers the last channel in ~/.local/state/tv/last so the `tv`
+--     launcher can resume there.
+--
+-- Modules: options (script options, documented there), util, channels (playlist
+-- metadata, health, names and categories), state (current channel, favorites,
+-- recent), banner (theme and channel banner), status (bar files), menu,
+-- playback (headers, reconnect, dead channels) and keys.
+
+local mp = require 'mp'
+local o = require 'options'
+local util = require 'util'
+local channels = require 'channels'
+local state = require 'state'
+local banner = require 'banner'
+require 'playback'
+require 'keys'
+
+-- The playlist metadata is read on the first channel's on_load hook (which mpv
+-- waits for), not here: running tv-check while the script loads would hold up
+-- its key bindings and events, and older mpv (0.37) starts playing without
+-- waiting for scripts to finish loading.
+channels.refresh_health()
+state.load_lists()
+banner.load_theme()
+mp.add_periodic_timer(3, function()
+    if banner.load_theme() then banner.refresh() end
+end)
+
+-- Test hook (tests/parsers.sh): the metadata as read through tv-check, then quit.
+if o.dump ~= '' then
+    channels.refresh_meta()
+    local f = assert(io.open(util.expand(o.dump), 'w'))
+    for url, e in pairs(channels.meta.by_url) do
+        f:write(e.group, '\t', e.title, '\t', url, '\n')
+    end
+    f:close()
+    mp.command('quit')
+end

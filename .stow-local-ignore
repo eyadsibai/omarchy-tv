@@ -9,3 +9,5 @@
 ^/\.gitignore$
 ^/\.stow-local-ignore$
 ^/\.ruff_cache
+^/CHANGELOG\.md$
+^/\.luacheckrc$

@@ -25,6 +25,9 @@ by --sync (the tv launcher runs it on every start, so your edits show up at once
   tv-check --json             machine-readable result:
                               {channels, offline, pruned, revived, playing}
   tv-check --dump             print the parsed playlist (N, group, name, url; tab-separated)
+  tv-check --dump --json      the same as JSON, with each channel's headers, tv-resolve
+                              and tvg-logo. This is the only M3U parser: the tv launcher
+                              and its mpv script both read playlists through it.
 
 Every run updates ~/.local/state/tv/health.json with per-URL failure and success
 streaks, so one bad probe never prunes anything and one lucky probe never revives. Channels tagged "[Not 24/7]" are
@@ -115,6 +118,7 @@ class Entry:
     user_agent: str | None = None
     origin: str | None = None
     resolve: str | None = None
+    logo: str | None = None
     live: bool | None = None
     detail: str = ""
     attempts: int = 0
@@ -135,8 +139,8 @@ class Node:
 
 
 def extinf_name(line: str) -> str:
-    """Text after the first comma outside a quoted attribute value (same rule as
-    tv and tv.lua; tests/parsers.sh checks they agree)."""
+    """Text after the first comma outside a quoted attribute value: attribute
+    values may contain commas, and mpv's own first-comma split mangles those."""
     quoted = False
     for i, ch in enumerate(line):
         if ch == '"':
@@ -180,6 +184,7 @@ def parse_playlist(path: Path) -> list[Node]:
                 user_agent=attr(extinf, "http-user-agent"),
                 origin=attr(extinf, "http-origin"),
                 resolve=attr(extinf, "tv-resolve"),
+                logo=attr(extinf, "tvg-logo"),
             )
             for opt in pending[1:]:
                 key, _, value = opt[len("#EXTVLCOPT:") :].partition("=")
@@ -204,7 +209,7 @@ def fetch_text(url: str) -> str:
 
 def resolve(entry: Entry) -> str | None:
     """The signed URL for a tv-resolve channel: the line in that playlist whose URL
-    minus its ?query matches the channel's (same rule as tv.lua)."""
+    minus its ?query matches the channel's (same rule as the mpv script)."""
     try:
         text = fetch_text(entry.resolve)
     except (OSError, ValueError):
@@ -405,6 +410,12 @@ def main() -> int:
             print(f"tv-check: playlist not found: {args.playlist}", file=sys.stderr)
             return 2
         entries = [n.entry for n in parse_playlist(args.playlist) if n.entry is not None]
+        if args.json:
+            print(json.dumps([{
+                "n": i, "group": e.group, "name": e.name, "url": e.url, "referrer": e.referrer,
+                "user_agent": e.user_agent, "origin": e.origin, "resolve": e.resolve, "logo": e.logo,
+            } for i, e in enumerate(entries, 1)], ensure_ascii=False))
+            return 0
         for i, e in enumerate(entries, 1):
             print(f"{i}\t{e.group}\t{e.name}\t{e.url}")
         return 0
