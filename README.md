@@ -102,7 +102,7 @@ tests/parsers.sh
 uv run --no-project --python '>=3.12' python -B -m unittest discover -s tests -v
 ```
 
-CI also runs `shellcheck`, `ruff`, `luacheck` and `qmllint` (syntax only), and tries an install and uninstall in a scratch home. See [CHANGELOG.md](CHANGELOG.md) for releases.
+CI also runs `shellcheck`, `ruff`, `luacheck` and a QML syntax check (`qmlformat`), and tries an install and uninstall in a scratch home. See [CHANGELOG.md](CHANGELOG.md) for releases.
 
 ## License
 

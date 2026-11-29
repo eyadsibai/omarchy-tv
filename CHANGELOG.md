@@ -21,7 +21,7 @@ tagged `vX.Y.Z`.
   and `--no-restart`.
 
 ### Added
-- CI lints the mpv script (`luacheck`) and the bar widget (`qmllint`), checks the
+- CI lints the mpv script (`luacheck`) and the bar widget's QML syntax (`qmlformat`), checks the
   plugin manifest, and tests install/uninstall in a scratch home.
 - README: using your own playlist, the supported M3U attributes, uninstalling, and
   why `tv-check` probes with TLS verification off.

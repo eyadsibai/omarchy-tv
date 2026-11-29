@@ -21,8 +21,8 @@ jobs:
           uvx ruff check .local/bin/tv-check tests/
           luacheck .config/mpv/tv/tv
           # Quickshell and the Omarchy shell modules aren't installed here, so their
-          # types can't be checked: only QML syntax errors fail the build.
-          /usr/lib/qt6/bin/qmllint --max-warnings 10000 .config/omarchy/plugins/eyad.tv/Panel.qml
+          # types can't be checked (qmllint): qmlformat parses the widget for syntax errors.
+          /usr/lib/qt6/bin/qmlformat .config/omarchy/plugins/eyad.tv/Panel.qml >/dev/null
           python3 -m json.tool .config/omarchy/plugins/eyad.tv/manifest.json >/dev/null
       - name: Unit and mpv integration tests
         run: |
