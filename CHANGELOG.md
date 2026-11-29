@@ -4,6 +4,13 @@ All notable changes to omarchy-tv. Versions follow [Semantic Versioning](https:/
 the version lives in `.config/omarchy/plugins/eyad.tv/manifest.json`, and each release is
 tagged `vX.Y.Z`.
 
+## [Unreleased]
+
+### Changed
+- The Arch package isn't published to the AUR: build it from `packaging/arch/`
+  with `makepkg -si` (it downloads the tagged release from GitHub). The AUR
+  release script is gone.
+
 ## [0.2.0] — 2026-11-29
 
 ### Changed
@@ -37,5 +44,6 @@ tagged `vX.Y.Z`.
   script with grouped uosc menus, banner, favorites, recent, reconnects, PiP and
   instant Hyprland swap, and the `eyad.tv` Omarchy bar widget.
 
+[Unreleased]: https://github.com/eyadsibai/omarchy-tv/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/eyadsibai/omarchy-tv/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eyadsibai/omarchy-tv/releases/tag/v0.1.0

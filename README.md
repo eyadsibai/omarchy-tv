@@ -64,10 +64,13 @@ While TV runs, the Omarchy bar widget shows the live channel: click to search ev
 
 ## Install
 
-### Arch Linux (AUR)
+### Arch Linux package
+
+Build a pacman package from the latest release and install it:
 
 ```sh
-yay -S omarchy-tv        # or paru, or any AUR helper
+git clone https://github.com/eyadsibai/omarchy-tv.git
+cd omarchy-tv/packaging/arch && makepkg -si
 mkdir -p ~/.config/tv && cp -n /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/   # or your own playlist
 tv
 ```
@@ -103,7 +106,7 @@ windowrule = float on, pin on, size 480 270, move (monitor_w-496) 52, opacity 1.
 | `.config/mpv/tv/tv.conf` | The `[tv]` mpv profile |
 | `.config/mpv/tv/tv/` | The mpv script: `main.lua` plus modules for channels, menus, banner, playback and keys. Script options are documented in `options.lua` |
 | `.config/omarchy/plugins/eyad.tv/` | The bar widget |
-| `packaging/aur/` | The AUR package (`PKGBUILD`) and `release.sh`, which publishes a tagged version |
+| `packaging/arch/` | The Arch package (`PKGBUILD`), built from the tagged GitHub release |
 
 ## Security note
 

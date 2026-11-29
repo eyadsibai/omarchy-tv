@@ -38,7 +38,7 @@ jobs:
           test ! -e "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
 
   arch-package:
-    # Builds the AUR package from this checkout (in place of the release tarball),
+    # Builds the Arch package from this checkout (in place of the release tarball),
     # installs it, and plays the sample playlist's metadata through the packaged files.
     runs-on: ubuntu-24.04
     container: archlinux:latest
@@ -48,12 +48,12 @@ jobs:
         run: pacman -Syu --noconfirm --needed base-devel mpv ffmpeg curl python
       - name: Build the package
         run: |
-          version=$(sed -n 's/^pkgver=//p' packaging/aur/PKGBUILD)
+          version=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
           useradd -m builder
-          mkdir /tmp/pkg && cp packaging/aur/PKGBUILD packaging/aur/omarchy-tv.install /tmp/pkg/
+          mkdir /tmp/pkg && cp packaging/arch/PKGBUILD packaging/arch/omarchy-tv.install /tmp/pkg/
           tar --exclude=.git --transform "s|^\.|omarchy-tv-$version|" -czf "/tmp/pkg/omarchy-tv-$version.tar.gz" .
           chown -R builder /tmp/pkg
-          su builder -c 'cd /tmp/pkg && makepkg --nodeps'
+          su builder -c 'cd /tmp/pkg && makepkg --nodeps --skipchecksums'
       - name: Install and smoke-test it
         run: |
           pacman -U --noconfirm /tmp/pkg/omarchy-tv-*.pkg.tar.zst
