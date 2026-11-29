@@ -1,0 +1,43 @@
+# Maintainer: Eyad Sibai <https://github.com/eyadsibai>
+pkgname=omarchy-tv
+pkgver=0.2.0
+pkgrel=1
+pkgdesc='Live IPTV player for mpv: channel menus, dead-channel pruning, a corner TV and an Omarchy bar widget'
+arch=('any')
+url='https://github.com/eyadsibai/omarchy-tv'
+license=('MIT')
+depends=('bash' 'curl' 'ffmpeg' 'mpv' 'python')
+optdepends=(
+  'mpv-uosc: grouped, searchable channel menus (else mpv'"'"'s playlist picker)'
+  'hyprland: instant window swap between the main and corner TV'
+)
+install=omarchy-tv.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  cd "$pkgname-$pkgver"
+  local share="$pkgdir/usr/share/omarchy-tv"
+
+  install -Dm755 .local/bin/tv "$pkgdir/usr/bin/tv"
+  # tv-check has no dependencies beyond Python 3.12, so it runs without uv here.
+  install -Dm755 .local/bin/tv-check "$pkgdir/usr/bin/tv-check"
+  sed -i '1s|.*|#!/usr/bin/python3|' "$pkgdir/usr/bin/tv-check"
+
+  install -Dm644 .config/mpv/tv/tv.conf "$share/mpv/tv.conf"
+  install -Dm644 -t "$share/mpv/tv" .config/mpv/tv/tv/*.lua
+  install -Dm644 -t "$share/omarchy-plugin/eyad.tv" .config/omarchy/plugins/eyad.tv/*
+  install -Dm644 examples/tv.m3u "$share/examples/tv.m3u"
+
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/user" .config/systemd/user/tv-check.{service,timer}
+  sed -i 's|%h/.local/bin/tv-check|/usr/bin/tv-check|' "$pkgdir/usr/lib/systemd/user/tv-check.service"
+
+  # Named after the package, so they can't clash with another package's "tv".
+  install -Dm644 .local/share/applications/TV.desktop "$pkgdir/usr/share/applications/omarchy-tv.desktop"
+  sed -i 's|^Icon=tv$|Icon=omarchy-tv|' "$pkgdir/usr/share/applications/omarchy-tv.desktop"
+  install -Dm644 .local/share/icons/hicolor/scalable/apps/tv.svg \
+    "$pkgdir/usr/share/icons/hicolor/scalable/apps/omarchy-tv.svg"
+
+  install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/$pkgname"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

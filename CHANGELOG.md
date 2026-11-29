@@ -21,6 +21,11 @@ tagged `vX.Y.Z`.
   and `--no-restart`.
 
 ### Added
+- An Arch Linux package on the AUR (`omarchy-tv`): it installs to `/usr`
+  (`/usr/share/omarchy-tv/mpv` for the profile and script) and runs `tv-check` on
+  the system Python. `tv` finds its profile in `~/.config/mpv/tv`, then the
+  package's, then a git checkout's, and a missing playlist error now says how to
+  copy the sample. `packaging/aur/release.sh` publishes a tagged version.
 - CI lints the mpv script (`luacheck`) and the bar widget's QML syntax (`qmlformat`), checks the
   plugin manifest, and tests install/uninstall in a scratch home.
 - README: using your own playlist, the supported M3U attributes, uninstalling, and

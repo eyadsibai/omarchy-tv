@@ -11,3 +11,5 @@
 ^/\.ruff_cache
 ^/CHANGELOG\.md$
 ^/\.luacheckrc$
+^/packaging
+^/aur-omarchy-tv$

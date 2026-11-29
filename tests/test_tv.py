@@ -323,6 +323,45 @@ class LauncherTests(Fixture):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch()
 
+    def not_tv(self, args):
+        """The mpv arguments other than TV's own profile and script."""
+        return [a for a in args if not (a.startswith(("--include=", "--script=")) and a.endswith(("/tv/tv.conf", "/tv/tv")))]
+
+    def package(self):
+        """A copy of the launcher laid out as the omarchy-tv package installs it."""
+        prefix = self.root / "usr"
+        (prefix / "bin").mkdir(parents=True)
+        for tool in (TV, CHECK):
+            shutil.copy(tool, prefix / "bin" / tool.name)
+        shutil.copytree(LUA.parent, prefix / "share/omarchy-tv/mpv")
+        shutil.copytree(ROOT / "examples", prefix / "share/omarchy-tv/examples")
+        return prefix
+
+    def test_package_layout_finds_its_mpv_profile_and_your_config_wins(self):
+        prefix = self.package()
+        mpv = prefix / "share/omarchy-tv/mpv"
+
+        def run():
+            return subprocess.run([str(prefix / "bin/tv")], env=self.env, capture_output=True, text=True,
+                                  timeout=5, check=False)
+
+        args = run().stdout.splitlines()
+        self.assertIn(f"--include={mpv}/tv.conf", args)
+        self.assertIn(f"--script={mpv}/tv", args)
+        self.assertIn(f"--script-opts-append=tv-check={prefix}/bin/tv-check", args)
+        # A copy in your mpv config is used instead (install.sh, Stow, or your own edits).
+        shutil.copytree(LUA.parent, self.mpv_config / "tv")
+        self.assertIn(f"--include={self.mpv_config}/tv/tv.conf", run().stdout.splitlines())
+
+    def test_missing_playlist_points_at_the_sample(self):
+        prefix = self.package()
+        self.playlist.unlink()
+        proc = subprocess.run([str(prefix / "bin/tv")], env=self.env, capture_output=True, text=True,
+                              timeout=5, check=False)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn(f"playlist not found: {self.playlist}", proc.stderr)
+        self.assertIn(f"cp -n {prefix}/share/omarchy-tv/examples/tv.m3u {self.playlist}", proc.stderr)
+
     def test_installed_uosc_is_loaded_for_tv_with_its_fonts(self):
         self.touch(self.uosc / "main.lua")
         self.touch(self.fonts / "uosc_icons.otf")
@@ -338,7 +377,7 @@ class LauncherTests(Fixture):
                 shutil.rmtree(self.mpv_config, ignore_errors=True)
                 self.touch(self.mpv_config / "scripts" / script)
                 args = self.launch_args()
-                self.assertFalse([a for a in args if a.startswith("--script=") or a.startswith("--osc")], args)
+                self.assertFalse([a for a in self.not_tv(args) if a.startswith(("--script=", "--osc"))], args)
                 # Its icon font is missing from the mpv config, so the package's is used.
                 self.assertIn(f"--osd-fonts-dir={self.fonts}", args)
         self.touch(self.mpv_config / "fonts/uosc_icons.otf")
@@ -346,7 +385,7 @@ class LauncherTests(Fixture):
 
     def test_without_uosc_mpv_keeps_its_own_osc(self):
         args = self.launch_args()
-        self.assertFalse([a for a in args if a.startswith(("--script=", "--osc", "--osd-"))], args)
+        self.assertFalse([a for a in self.not_tv(args) if a.startswith(("--script=", "--osc", "--osd-"))], args)
 
     def test_bar_shows_the_playing_channel_and_nothing_once_tv_is_gone(self):
         now = self.run_dir / "tv" / "now.json"
