@@ -36,7 +36,8 @@ What it reads from each `#EXTINF` line:
 
     ```ini
     languages=english:English,extra:World,shahid:Arabic
-    default_language=Arabic   # for any other source; leave out to show none
+    # For any other source; leave it out to show no language.
+    default_language=Arabic
     ```
 - **Headers**: mpv ignores these on its own, so they're applied per channel. They come from `http-referrer`, `http-user-agent` and `http-origin`, either as `#EXTINF` attributes or as `#EXTVLCOPT:` lines.
 - **`tvg-logo`** for the banner.

@@ -22,9 +22,14 @@ for arg in "$@"; do
   esac
 done
 
-# Every link in $HOME that points into this checkout.
+# Every link in $HOME that points into this checkout: absolute ones (ours) and
+# relative ones (GNU Stow's), including links to files that have since gone.
+real_src=$(readlink -m "$src")
 our_links() {
-  find "$HOME/.local" "$HOME/.config" -type l -lname "$src/*" 2>/dev/null || true
+  local link
+  while IFS= read -r -d '' link; do
+    case "$(readlink -m "$link")" in "$real_src"/*) printf '%s\n' "$link" ;; esac
+  done < <(find "$HOME/.local" "$HOME/.config" -type l -print0 2>/dev/null || true)
 }
 
 if [ "$mode" = uninstall ]; then
