@@ -8,7 +8,7 @@ post_install() {
     On Omarchy, the bar widget:
       ln -s /usr/share/omarchy-tv/omarchy-plugin/eyad.tv ~/.config/omarchy/plugins/
       omarchy bar put eyad.tv
-    and the Hyprland rules and keys (SUPER+ALT+T channels):
+    and the Hyprland rules and keys (SUPER+ALT+O channels):
       ln -s /usr/share/omarchy-tv/hypr/tv.lua ~/.config/hypr/tv.lua
       # then add to ~/.config/hypr/hyprland.lua:
       require("default.hypr.require_optional").module("hypr.tv")

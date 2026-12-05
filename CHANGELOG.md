@@ -14,7 +14,7 @@ tagged `vX.Y.Z`.
   `tv --epg` forces a refresh, and the `epg` script option turns it off.
 - Hyprland window rules and keys for Omarchy 4.6's Lua config in
   `.config/hypr/tv.lua` (`/usr/share/omarchy-tv/hypr/tv.lua` in the package):
-  `SUPER+ALT+T` opens channel search (or starts TV), `SUPER+ALT+SHIFT+T` swaps the TVs.
+  `SUPER+ALT+O` opens channel search (or starts TV), `SUPER+ALT+SHIFT+O` swaps the TVs.
 - `tv --toggle`, for that hotkey.
 - `tv-check --notify`: a desktop notification when channels are pruned or revived,
   or when pruning is refused because everything failed. The weekly timer uses it.

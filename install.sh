@@ -101,6 +101,6 @@ fi
 echo "Installed omarchy-tv into $HOME"
 hyprland="$HOME/.config/hypr/hyprland.lua"
 if [ -f "$hyprland" ] && ! grep -q 'hypr\.tv' "$hyprland"; then
-  echo "For TV's window rules and keys (SUPER+ALT+T channels, SUPER+ALT+SHIFT+T swap), add to $hyprland:"
+  echo "For TV's window rules and keys (SUPER+ALT+O channels, SUPER+ALT+SHIFT+O swap), add to $hyprland:"
   echo '  require("default.hypr.require_optional").module("hypr.tv")'
 fi

@@ -81,8 +81,8 @@ With [`mpv-mpris`](https://github.com/hoyon/mpv-mpris) installed (Arch: `mpv-mpr
 
 | Key | Does |
 |---|---|
-| `SUPER+ALT+T` | Channel search in the bar while TV runs (TV's own menu without the widget); starts TV otherwise |
-| `SUPER+ALT+SHIFT+T` | Swap the corner TV and the main one |
+| `SUPER+ALT+O` | Channel search in the bar while TV runs (TV's own menu without the widget); starts TV otherwise |
+| `SUPER+ALT+SHIFT+O` | Swap the corner TV and the main one |
 
 Omarchy 4.6 configures Hyprland in Lua, so load it from `~/.config/hypr/hyprland.lua`, after Omarchy's defaults:
 
