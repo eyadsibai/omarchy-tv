@@ -7,5 +7,5 @@ Description=Probe the TV channels, prune dead ones and revive ones that came bac
 
 [Service]
 Type=oneshot
-ExecStart=%h/.local/bin/tv-check --dead --prune --revive
+ExecStart=%h/.local/bin/tv-check --dead --prune --revive --notify
 Nice=10

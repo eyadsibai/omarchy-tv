@@ -5,10 +5,21 @@ post_install() {
       mkdir -p ~/.config/tv && cp -n /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/
     Then run `tv`. Optional:
       systemctl --user enable --now tv-check.timer     # weekly dead-channel pruning
-      ln -s /usr/share/omarchy-tv/omarchy-plugin/eyad.tv ~/.config/omarchy/plugins/  # Omarchy bar widget
+    On Omarchy, the bar widget:
+      ln -s /usr/share/omarchy-tv/omarchy-plugin/eyad.tv ~/.config/omarchy/plugins/
+      omarchy bar put eyad.tv
+    and the Hyprland rules and keys (SUPER+ALT+T channels):
+      ln -s /usr/share/omarchy-tv/hypr/tv.lua ~/.config/hypr/tv.lua
+      # then add to ~/.config/hypr/hyprland.lua:
+      require("default.hypr.require_optional").module("hypr.tv")
 MSG
 }
 
 post_upgrade() {
-  :
+  if [ "$(vercmp "$2" 0.3.0)" -lt 0 ]; then
+    cat <<'MSG'
+==> omarchy-tv: Hyprland's rules and keys for TV are now /usr/share/omarchy-tv/hypr/tv.lua
+    (Omarchy 4.6's Lua config). See /usr/share/doc/omarchy-tv/README.md.
+MSG
+  fi
 }

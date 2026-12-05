@@ -19,11 +19,14 @@ jobs:
         run: |
           shellcheck .local/bin/tv install.sh tests/parsers.sh
           uvx ruff check .local/bin/tv-check tests/
-          luacheck .config/mpv/tv/tv
+          luacheck .config/mpv/tv/tv .config/hypr/tv.lua
           # Quickshell and the Omarchy shell modules aren't installed here, so their
           # types can't be checked (qmllint): qmlformat parses the widget for syntax errors.
-          /usr/lib/qt6/bin/qmlformat .config/omarchy/plugins/eyad.tv/Panel.qml >/dev/null
-          python3 -m json.tool .config/omarchy/plugins/eyad.tv/manifest.json >/dev/null
+          # The manifest and catalogs are checked by tests/test_tv.py (PluginTests).
+          /usr/lib/qt6/bin/qmlformat .config/omarchy/plugins/eyad.tv/BarWidget.qml >/dev/null
+          for f in .config/omarchy/plugins/eyad.tv/*.json .config/omarchy/plugins/eyad.tv/i18n/*.json; do
+            python3 -m json.tool "$f" >/dev/null
+          done
       - name: Unit and mpv integration tests
         run: |
           tests/parsers.sh
@@ -34,6 +37,7 @@ jobs:
           unset XDG_CONFIG_HOME XDG_STATE_HOME
           ./install.sh --no-restart
           test -L "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
+          test -L "$HOME/.config/hypr/tv.lua" && test -L "$HOME/.config/omarchy/plugins/eyad.tv/i18n/en.json"
           ./install.sh --uninstall
           test ! -e "$HOME/.local/bin/tv" && test -f "$HOME/.config/tv/tv.m3u"
 
@@ -62,6 +66,9 @@ jobs:
             mkdir -p ~/.config/tv && cp /usr/share/omarchy-tv/examples/tv.m3u ~/.config/tv/
             tv --list
             tv-check --dump --json >/dev/null
+            test -f /usr/share/omarchy-tv/hypr/tv.lua
+            test -f /usr/share/omarchy-tv/omarchy-plugin/eyad.tv/BarWidget.qml
+            test -f /usr/share/omarchy-tv/omarchy-plugin/eyad.tv/i18n/ar.json
             timeout 20 mpv --no-config --idle=yes --vo=null --ao=null --msg-level=all=error \
               --script=/usr/share/omarchy-tv/mpv/tv \
               --script-opts=tv-playlist=$HOME/.config/tv/tv.m3u,tv-dump=/tmp/dump.tsv

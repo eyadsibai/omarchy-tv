@@ -6,10 +6,42 @@ tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- What's on, from the playlist's XMLTV programme guide (`#EXTM3U url-tvg="…"` or
+  `x-tvg-url`, `$TV_EPG`, `tv-check --epg-url`): in the channel banner (with a
+  progress bar and what's next), the channel menus, the bar widget and mpv's title.
+  `tv-check --epg` fetches and caches it (`~/.cache/tv/epg/`, refetched after 6 hours);
+  `tv --epg` forces a refresh, and the `epg` script option turns it off.
+- Hyprland window rules and keys for Omarchy 4.6's Lua config in
+  `.config/hypr/tv.lua` (`/usr/share/omarchy-tv/hypr/tv.lua` in the package):
+  `SUPER+ALT+T` opens channel search (or starts TV), `SUPER+ALT+SHIFT+T` swaps the TVs.
+- `tv --toggle`, for that hotkey.
+- `tv-check --notify`: a desktop notification when channels are pruned or revived,
+  or when pruning is refused because everything failed. The weekly timer uses it.
+- MPRIS (`mpv-mpris`): media keys, `playerctl` and the bar's media widget control
+  TV; `$TV_MPRIS` loads a copy mpv doesn't load itself.
+- Bar widget: what's on with a progress bar and what's next, search across
+  programmes, `↑`/`↓`/`Enter`/`Shift+Enter` in the popup, middle-click a row for
+  the corner TV, a mute button, translated categories, and English and Arabic
+  strings that follow Omarchy's language.
+- A Nix flake with the package and a Home Manager module (`programs.omarchy-tv`).
+
 ### Changed
+- The bar widget's entry point is `BarWidget.qml` (was `Panel.qml`), as in
+  Omarchy 4.6's plugins. Re-run `install.sh` to update the links.
+- `install.sh` puts the widget on the bar (`omarchy bar put eyad.tv`) and says how
+  to load the Hyprland drop-in. The README's `hyprland.conf` window rules are gone:
+  Omarchy 4.6 configures Hyprland in Lua.
 - The Arch package isn't published to the AUR: build it from `packaging/arch/`
   with `makepkg -si` (it downloads the tagged release from GitHub). The AUR
   release script is gone.
+
+### Fixed
+- Playlists whose `#EXTM3U` line has attributes (`x-tvg-url="…"`, `tvg-shift=…`)
+  no longer break playback: mpv read them as a plain list of files and tried to
+  play the header line. The generated `playing.m3u` now starts with a bare `#EXTM3U`.
+- The first channel's banner shows at startup even when the window isn't ready
+  when the channel starts.
 
 ## [0.2.0] — 2026-11-29
 

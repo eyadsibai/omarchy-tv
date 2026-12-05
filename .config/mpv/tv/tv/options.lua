@@ -19,6 +19,9 @@
 --   runtime_dir=$XDG_RUNTIME_DIR/tv   now.json for the bar
 --   logo_dir=~/.cache/tv/logos       channel logos (tvg-logo), converted for mpv
 --   state_file=~/.local/state/tv/last
+--   epg=yes                    show what's on from the playlist's programme guide
+--                              (#EXTM3U url-tvg="…"; tv-check --epg fetches and caches it)
+--   epg_refresh=1800           seconds between asking tv-check whether the guide is stale
 --   health_file=~/.local/state/tv/health.json   written by tv-check; channels it
 --                              knows as good get one retry before being skipped,
 --                              known-dead ones are skipped at once and muted in the menu
@@ -65,6 +68,8 @@ local o = {
     launcher = 'tv',   -- the tv launcher, for messages to the other TV
     dump = '',   -- test hook (tests/parsers.sh): write parsed channels here and quit
     state_file = state_home .. '/tv/last',
+    epg = true,
+    epg_refresh = 1800,
     health_file = state_home .. '/tv/health.json',
 }
 require('mp.options').read_options(o, 'tv')

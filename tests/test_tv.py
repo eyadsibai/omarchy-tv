@@ -23,6 +23,22 @@ TV = ROOT / ".local/bin/tv"
 LUA = ROOT / ".config/mpv/tv/tv"
 
 
+def write_guide(path, programmes, channels=()):
+    """An XMLTV guide, gzipped when path ends in .gz. programmes: (channel id, start, stop, title)
+    with times in epoch seconds; channels: (id, display name)."""
+    import gzip
+    from datetime import UTC, datetime
+    from xml.sax.saxutils import escape
+
+    def t(x):
+        return datetime.fromtimestamp(x, UTC).strftime("%Y%m%d%H%M%S +0000")
+    body = "".join(f'<channel id="{cid}"><display-name>{name}</display-name></channel>' for cid, name in channels)
+    body += "".join(f'<programme channel="{cid}" start="{t(a)}" stop="{t(b)}"><title>{escape(title)}</title></programme>'
+                    for cid, a, b, title in programmes)
+    xml = f'<?xml version="1.0"?><tv>{body}</tv>'.encode()
+    path.write_bytes(gzip.compress(xml) if path.suffix == ".gz" else xml)
+
+
 class Fixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="tv-test-")
@@ -39,6 +55,7 @@ class Fixture(unittest.TestCase):
         self.run_dir = self.root / "run"
         self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.config.parent),
                         XDG_STATE_HOME=str(self.state.parent), XDG_RUNTIME_DIR=str(self.run_dir), TV_M3U="",
+                        XDG_CACHE_HOME=str(self.root / "cache"), TV_EPG="",
                         TV_FONT="",
                         PATH=str(self.bin) + os.pathsep + os.environ["PATH"], TV_TEST_DEAD="[]")
         self.write_playlist(self.playlist, ["A", "B", "C"])
@@ -101,6 +118,69 @@ class CheckerTests(Fixture):
                               env=self.env, capture_output=True, text=True, timeout=15, check=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         return Path(proc.stdout.strip())
+
+    def epg(self, *args, playlist=None, expected=0):
+        proc = subprocess.run([sys.executable, str(CHECK), "-p", str(playlist or self.playlist), "--epg", *args],
+                              env=self.env, capture_output=True, text=True, timeout=15, check=False)
+        self.assertEqual(proc.returncode, expected, proc.stderr)
+        return proc
+
+    def test_header_attributes_move_out_of_the_way_of_mpv(self):
+        # mpv reads --playlist as M3U only when the first line is a bare #EXTM3U.
+        self.playlist.write_text(self.playlist.read_text().replace("#EXTM3U", '#EXTM3U url-tvg="https://g.invalid/a.xml"', 1))
+        lines = self.sync().read_text().splitlines()
+        self.assertEqual(lines[0], "#EXTM3U")
+        self.assertIn('# #EXTM3U url-tvg="https://g.invalid/a.xml"', lines)
+        self.assertEqual(self.names(self.playing), ["A", "B", "C"])
+
+    def test_guide_matches_channels_by_id_then_name_and_is_cached(self):
+        now = int(time.time())
+        guide = self.root / "guide.xml.gz"
+        write_guide(guide, [("a.tv", now - 600, now + 600, "Now on A"), ("a.tv", now + 600, now + 1200, "Next on A"),
+                            ("a.tv", now - 90000, now - 86400, "Long gone"), ("bee", now - 60, now + 60, "On B"),
+                            ("nobody", now - 60, now + 60, "Not ours")],
+                    channels=[("a.tv", "Channel A"), ("bee", "B (1080p)")])
+        self.playlist.write_text(f'#EXTM3U x-tvg-url="{guide}"\n'
+                                 '#EXTINF:-1 tvg-id="A.tv" group-title="Test",A\nhttps://example.invalid/A\n'
+                                 '#EXTINF:-1 group-title="Test",B [Not 24/7]\nhttps://example.invalid/B\n'
+                                 '#EXTINF:-1 group-title="Test",C\nhttps://example.invalid/C\n')
+        # Through playing.m3u, as the player asks for it.
+        cache = Path(self.epg(playlist=self.sync()).stdout.strip())
+        progs = json.loads(cache.read_text())["channels"]
+        self.assertEqual([p[2] for p in progs["https://example.invalid/A"]], ["Now on A", "Next on A"])
+        self.assertEqual([p[2] for p in progs["https://example.invalid/B"]], ["On B"])
+        self.assertNotIn("https://example.invalid/C", progs)
+        # Fresh: not fetched again, even with the guide gone.
+        guide.unlink()
+        self.assertEqual(self.epg(playlist=self.playing).stdout.strip(), str(cache))
+        # Forced with the guide gone: the old guide beats none.
+        proc = self.epg("--force", playlist=self.playing)
+        self.assertEqual(proc.stdout.strip(), str(cache))
+        self.assertIn("could not read the guide", proc.stderr)
+
+    def test_no_guide_prints_nothing_and_env_names_one(self):
+        self.assertEqual(self.epg().stdout, "")
+        now = int(time.time())
+        guide = self.root / "guide.xml"
+        write_guide(guide, [("x", now - 60, now + 60, "On A")], channels=[("x", "A")])
+        self.env["TV_EPG"] = str(guide)
+        cache = Path(self.epg().stdout.strip())
+        self.assertEqual(json.loads(cache.read_text())["channels"]["https://example.invalid/A"][0][2], "On A")
+
+    def test_prune_and_revive_notify_the_desktop(self):
+        sent = self.root / "sent"
+        self.executable("omarchy-notification-send", f'#!/bin/sh\nprintf "%s|" "$@" >> {sent}\necho >> {sent}\n')
+        self.check("--prune", "--prune-after=1", "--notify", dead=["A"])
+        self.check("--revive", "--revive-after=1", "--notify")
+        self.check("--prune", "--prune-after=1", "--notify", dead=["A", "B", "C"], expected=1)
+        lines = sent.read_text().splitlines()
+        self.assertEqual(len(lines), 3, lines)
+        self.assertIn("Pruned 1 dead TV channel|A|", lines[0])
+        self.assertIn("Revived 1 TV channel|A|", lines[1])
+        self.assertIn("TV channels not pruned|3 of 3 channels failed", lines[2])
+        # Without --notify, nothing.
+        self.check("--prune", "--prune-after=1", dead=["B"])
+        self.assertEqual(len(sent.read_text().splitlines()), 3)
 
     def test_prune_and_revive_require_two_runs_and_never_write_the_playlist(self):
         original = self.playlist.read_text().replace(
@@ -479,6 +559,44 @@ class LauncherTests(Fixture):
         listed = self.launch("--list").stdout.splitlines()
         self.assertEqual([line.split()[-1] for line in listed], [str(n) for n in range(1, 13) if n != 3])
 
+    def test_toggle_starts_tv_when_it_is_not_running(self):
+        proc = self.launch("--toggle")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("--profile=tv", proc.stdout.splitlines())
+
+    def test_toggle_opens_the_bar_search_or_tvs_menu_while_tv_runs(self):
+        calls = self.root / "calls"
+        self.executable("omarchy-shell", f'#!/bin/sh\necho "$@" >> {calls}\n')
+        server = socket.socket(socket.AF_UNIX)
+        self.addCleanup(server.close)
+        sock = self.run_dir / "tv" / "mpv-1.sock"
+        sock.parent.mkdir(parents=True)
+        server.bind(str(sock))
+        server.listen()
+        (self.run_dir / "tv" / "now.json").write_text(json.dumps({"pid": os.getpid(), "socket": str(sock)}))
+        proc = self.launch("--toggle")
+        self.assertEqual((proc.returncode, proc.stdout), (0, ""), proc.stderr)
+        self.assertEqual(calls.read_text(), "eyad.tv toggle\n")
+        # Without the bar widget, TV's own channel menu.
+        self.executable("omarchy-shell", "#!/bin/sh\nexit 1\n")
+        proc = self.launch("--toggle")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        conn, _ = server.accept()
+        with conn:
+            self.assertIn('"tv-menu"', conn.recv(4096).decode())
+
+    def test_mpris_copy_is_loaded_only_when_mpv_does_not_autoload_one(self):
+        mpris = self.root / "mpris.so"
+        mpris.touch()
+        self.env["TV_MPRIS"] = str(mpris)
+        args = self.launch_args()
+        if Path("/etc/mpv/scripts/mpris.so").exists():
+            self.assertNotIn(f"--script={mpris}", args)
+        else:
+            self.assertIn(f"--script={mpris}", args)
+        self.touch(self.mpv_config / "scripts/mpris.so")
+        self.assertNotIn(f"--script={mpris}", self.launch_args())
+
     def test_resume_reads_xdg_state_directory(self):
         self.state.mkdir(parents=True)
         (self.state / "last").write_text("https://example.invalid/8\n")
@@ -604,6 +722,52 @@ mp.add_timeout(5, function() mp.command('quit') end)
         self.assertEqual((data["number"], data["name"], data["category"], data["language"]),
                          (1, "Film", "Movies", "English"))
         self.assertFalse(now.exists())
+
+    def test_guide_shows_whats_on_in_the_bar_files_and_title(self):
+        now = int(time.time())
+        guide = self.root / "guide.xml"
+        write_guide(guide, [("f", now - 600, now + 600, "Evening <b>News</b>"), ("f", now + 600, now + 1200, "Weather")],
+                    channels=[("f", "Film")])
+        self.env["TV_EPG"] = str(guide)
+        # Long enough to still be playing when the guide arrives.
+        audio = self.root / "long.wav"
+        with wave.open(str(audio), "wb") as output:
+            output.setnchannels(1)
+            output.setsampwidth(2)
+            output.setframerate(8000)
+            output.writeframes(bytes(8000 * 2 * 30))
+        self.playlist.write_text(f'#EXTM3U\n#EXTINF:-1 group-title="Movies",Film (720p)\n{audio}\n')
+        run = self.run_dir / "tv"
+        # The guide comes in the background: wait for it to reach now.json.
+        probe = self.script("guide.lua", f"""
+local function read(name)
+    local f = io.open({json.dumps(str(run))} .. '/' .. name)
+    if not f then return '' end
+    local s = f:read('*a') f:close() return s
+end
+local tries = 0
+mp.register_event('file-loaded', function()
+    local t t = mp.add_periodic_timer(0.1, function()
+        tries = tries + 1
+        if read('now.json'):find('programme', 1, true) or tries > 60 then
+            t:kill()
+            print('now ' .. read('now.json'))
+            print('channels ' .. read('channels.json'))
+            print('title ' .. mp.get_property('media-title'))
+            mp.command('quit')
+        end
+    end)
+end)
+""")
+        proc = self.play(extra=["--idle=yes", probe, "--msg-level=all=warn,tv=info,guide=info"])
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        out = {words[1]: words[2] for words in (line.split(" ", 2) for line in proc.stdout.splitlines())
+               if words[0] == "[guide]" and len(words) == 3}
+        data = json.loads(out["now"])
+        self.assertEqual(data["programme"]["title"], "Evening <b>News</b>")
+        self.assertEqual((data["programme"]["start"], data["next"]["title"]), (now - 600, "Weather"))
+        self.assertEqual(json.loads(out["channels"])["channels"][0]["programme"], "Evening <b>News</b>")
+        self.assertEqual(out["title"], "Film · Evening <b>News</b>")
 
     def test_languages_come_from_the_options_with_no_default(self):
         self.playlist.write_text(f'#EXTM3U\n#EXTINF:-1 group-title="Shahid - Drama",Show\n{self.audio}\n')
@@ -737,6 +901,43 @@ mp.add_timeout(5, function() mp.command('quit') end)
         proc = self.play(",tv-state_file=" + str(custom))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(custom.read_text(), str(self.audio) + "\n")
+
+
+class PluginTests(unittest.TestCase):
+    PLUGIN = ROOT / ".config/omarchy/plugins/eyad.tv"
+
+    def test_manifest_entry_point_exists(self):
+        manifest = json.loads((self.PLUGIN / "manifest.json").read_text())
+        self.assertEqual(manifest["id"], "eyad.tv")
+        for entry in manifest["entryPoints"].values():
+            self.assertTrue((self.PLUGIN / entry).is_file(), entry)
+
+    def test_catalogs_cover_every_string_the_widget_uses(self):
+        import re
+        qml = (self.PLUGIN / "BarWidget.qml").read_text()
+        used = {k for k in re.findall(r'strings\.tn?\("([^"]+)"', qml) if not k.endswith(".")}
+        en = json.loads((self.PLUGIN / "i18n/en.json").read_text())
+        self.assertFalse(used - set(en), "missing from en.json")
+        categories = re.findall(r"\{ '([^']+)', \{", (LUA / "channels.lua").read_text()) + ["Other"]
+        self.assertFalse({"category." + c for c in categories} - set(en), "categories missing from en.json")
+        for catalog in sorted((self.PLUGIN / "i18n").glob("*.json")):
+            with self.subTest(catalog=catalog.name):
+                strings = json.loads(catalog.read_text())
+                self.assertFalse(set(strings) - set(en), "keys en.json doesn't have")
+                for key, value in strings.items():
+                    if isinstance(value, dict):
+                        self.assertIn("other", value, key)
+                    for text in value.values() if isinstance(value, dict) else [value]:
+                        # same %n placeholders as English (Arabic's "zero"/"one"/"two" may drop the number)
+                        self.assertLessEqual(set(re.findall(r"%\d", text)),
+                                             set(re.findall(r"%\d", json.dumps(en[key]))), key)
+
+    def test_untrusted_text_is_never_rich_text(self):
+        """Channel and programme names come from playlists and guides: every Text is PlainText."""
+        import re
+        qml = (self.PLUGIN / "BarWidget.qml").read_text()
+        for block in re.findall(r"\bText \{.*?\n\s*\}", qml, re.S):
+            self.assertIn("textFormat: Text.PlainText", block)
 
 
 if __name__ == "__main__":

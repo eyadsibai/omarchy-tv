@@ -12,6 +12,7 @@ depends=('bash' 'curl' 'ffmpeg' 'mpv' 'python')
 optdepends=(
   'mpv-uosc: grouped, searchable channel menus (else mpv'"'"'s playlist picker)'
   'hyprland: instant window swap between the main and corner TV'
+  'mpv-mpris: media keys, playerctl and the bar'"'"'s media widget control TV'
 )
 install=omarchy-tv.install
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
@@ -28,7 +29,9 @@ package() {
 
   install -Dm644 .config/mpv/tv/tv.conf "$share/mpv/tv.conf"
   install -Dm644 -t "$share/mpv/tv" .config/mpv/tv/tv/*.lua
-  install -Dm644 -t "$share/omarchy-plugin/eyad.tv" .config/omarchy/plugins/eyad.tv/*
+  install -Dm644 -t "$share/omarchy-plugin/eyad.tv" .config/omarchy/plugins/eyad.tv/*.{json,qml}
+  install -Dm644 -t "$share/omarchy-plugin/eyad.tv/i18n" .config/omarchy/plugins/eyad.tv/i18n/*.json
+  install -Dm644 .config/hypr/tv.lua "$share/hypr/tv.lua"
   install -Dm644 examples/tv.m3u "$share/examples/tv.m3u"
 
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user" .config/systemd/user/tv-check.{service,timer}

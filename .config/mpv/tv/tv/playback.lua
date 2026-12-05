@@ -79,6 +79,7 @@ end)
 mp.register_event('file-loaded', function()
     consecutive_failures = 0
     banner.show()   -- again: the timer restarts once the picture is there
+    status.update_title()
     status.write_now()
     status.write_channels()
 end)

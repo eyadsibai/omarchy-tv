@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # install.sh — symlink omarchy-tv into $HOME.
 #
-#   ./install.sh               link every file under .local/ and .config/ into $HOME
+#   ./install.sh               link every file under .local/ and .config/ into $HOME, and
+#                              on Omarchy put the TV widget on the bar
 #   ./install.sh --uninstall   remove those links (your playlist and state stay)
 #   --no-restart               don't restart the Omarchy shell afterwards
+#
+# Hyprland's rules and keys for TV are linked to ~/.config/hypr/tv.lua, which
+# hyprland.lua has to load; the installer says how when it doesn't yet.
 #
 # A file already at a link's place that isn't one of ours is moved aside to
 # <name>.bak-<timestamp> first, never overwritten. Links left behind by an older
@@ -88,4 +92,15 @@ fi
 if [ -n "$restart" ] && command -v omarchy-restart-shell >/dev/null 2>&1; then
   omarchy-restart-shell
 fi
+# The widget is only shown while TV runs. `bar put` leaves it where it is if it's
+# already on the bar.
+if [ -n "$restart" ] && command -v omarchy >/dev/null 2>&1; then
+  omarchy-shell -q shell reloadPlugins >/dev/null 2>&1 || true
+  omarchy bar put eyad.tv >/dev/null 2>&1 || echo "Put the TV widget on the bar with: omarchy bar put eyad.tv"
+fi
 echo "Installed omarchy-tv into $HOME"
+hyprland="$HOME/.config/hypr/hyprland.lua"
+if [ -f "$hyprland" ] && ! grep -q 'hypr\.tv' "$hyprland"; then
+  echo "For TV's window rules and keys (SUPER+ALT+T channels, SUPER+ALT+SHIFT+T swap), add to $hyprland:"
+  echo '  require("default.hypr.require_optional").module("hypr.tv")'
+fi

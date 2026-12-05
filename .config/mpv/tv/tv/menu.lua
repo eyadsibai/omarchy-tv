@@ -9,6 +9,7 @@ local channels = require 'channels'
 local state = require 'state'
 local banner = require 'banner'
 local status = require 'status'
+local epg = require 'epg'
 
 local M = {}
 
@@ -26,12 +27,15 @@ local function channel_list()
     channels.refresh_health()
     local playlist = mp.get_property_native('playlist') or {}
     local list = {}
+    local t = os.time()
     for i, item in ipairs(playlist) do
         local c = channels.info(item.filename, item.title ~= '' and item.title or nil)
         c.number = i
         c.active = item.current or false
         c.dead = channels.known_state(item.filename) == false
         c.favorite = state.favorites[item.filename] == true
+        local on_now = epg.at(item.filename, t)
+        c.programme = on_now and on_now.title or nil
         list[#list + 1] = c
     end
     return list
@@ -39,6 +43,7 @@ end
 
 local function menu_item(c, with_category)
     local hint = {}
+    if c.programme then hint[#hint + 1] = '▶ ' .. util.utf8_cut(c.programme, 28) end
     if with_category then hint[#hint + 1] = c.category end
     for _, tag in ipairs(c.tags) do hint[#hint + 1] = tag end
     if c.dead then hint[#hint + 1] = '✗' end

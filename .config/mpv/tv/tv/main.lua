@@ -33,13 +33,16 @@
 --   * Dead-channel guard: a failing channel is skipped with an OSD note (after
 --     one retry if tv-check last saw it alive), but a long run of failures
 --     (network down) stops zapping instead of looping through the whole list.
+--   * What's on, from the playlist's programme guide (#EXTM3U url-tvg="…"): in the
+--     banner, the menus, the bar and mpv's title (which MPRIS players such as the
+--     bar's media widget show). tv-check --epg fetches and caches it.
 --   * Remembers the last channel in ~/.local/state/tv/last so the `tv`
 --     launcher can resume there.
 --
 -- Modules: options (script options, documented there), util, channels (playlist
 -- metadata, health, names and categories), state (current channel, favorites,
--- recent), banner (theme and channel banner), status (bar files), menu,
--- playback (headers, reconnect, dead channels) and keys.
+-- recent), epg (programme guide), banner (theme and channel banner), status
+-- (bar files), menu, playback (headers, reconnect, dead channels) and keys.
 
 local mp = require 'mp'
 local o = require 'options'
@@ -47,6 +50,8 @@ local util = require 'util'
 local channels = require 'channels'
 local state = require 'state'
 local banner = require 'banner'
+local epg = require 'epg'
+local status = require 'status'
 require 'playback'
 require 'keys'
 
@@ -60,6 +65,33 @@ banner.load_theme()
 mp.add_periodic_timer(3, function()
     if banner.load_theme() then banner.refresh() end
 end)
+
+-- The guide: fetched in the background once the playlist is known (tv-check
+-- only goes to the network when its cache is stale), then everything that
+-- shows what's on follows it, and the programme changing on the hour.
+local function on_guide()
+    status.update_title()
+    status.write_now()
+    status.write_channels()
+    banner.refresh()
+end
+epg.on_change(on_guide)
+mp.register_event('file-loaded', function() epg.refresh(channels.meta.path) end)
+if o.epg then
+    mp.add_periodic_timer(o.epg_refresh, function() epg.refresh(channels.meta.path) end)
+    local showing = nil
+    mp.add_periodic_timer(20, function()
+        if not epg.loaded() then return end
+        local on_now = epg.at(state.current.url)
+        local key = on_now and (on_now.start .. on_now.title) or ''
+        if key ~= showing then
+            showing = key
+            on_guide()
+        else
+            banner.refresh()   -- the progress bar
+        end
+    end)
+end
 
 -- Test hook (tests/parsers.sh): the metadata as read through tv-check, then quit.
 if o.dump ~= '' then

@@ -1,7 +1,8 @@
 -- The Omarchy theme (uosc's colours and the banner's, re-read every few seconds
 -- so a theme change shows while TV plays), and the channel banner: bottom-left,
 -- logo (tvg-logo, else initials), number and name, category · language ·
--- position, LIVE, and the channel TAB goes back to.
+-- position, LIVE, what's on with how far through it is and what's next (when the
+-- playlist has a guide), and the channel TAB goes back to.
 
 local mp = require 'mp'
 local utils = require 'mp.utils'
@@ -9,6 +10,7 @@ local o = require 'options'
 local util = require 'util'
 local channels = require 'channels'
 local state = require 'state'
+local epg = require 'epg'
 
 local M = {}
 
@@ -60,7 +62,9 @@ end
 -- ---------------------------------------------------------------------------
 
 local overlay = mp.create_osd_overlay('ass-events')
-local shown, timer = false, nil
+-- pending: asked to show before the window had a size (the first channel, at
+-- start); it's drawn as soon as the window has one.
+local shown, pending, timer = false, false, nil
 local LOGO_ID, LOGO_PX = 61, 128
 local logo_failed, logo_fetching = {}, {}
 
@@ -90,7 +94,7 @@ end
 function M.shown() return shown end
 
 function M.hide()
-    shown = false
+    shown, pending = false, false
     overlay:remove()
     mp.commandv('overlay-remove', tostring(LOGO_ID))
 end
@@ -124,14 +128,15 @@ function M.draw()
     local pos = mp.get_property_number('playlist-pos') or -1
     local count = mp.get_property_number('playlist-count') or 0
     local dims = mp.get_property_native('osd-dimensions')
-    if not url or pos < 0 or not dims or (dims.w or 0) == 0 or (dims.h or 0) == 0 then return end
+    if not url or pos < 0 or not dims or (dims.w or 0) == 0 or (dims.h or 0) == 0 then return false end
     local c = channels.info(url, current.title)
     local t = theme
     -- Laid out on a 720-high canvas, so it scales with the window.
     local H = 720
     local W = math.floor(H * dims.w / dims.h)
     overlay.res_x, overlay.res_y = W, H
-    local bw, bh, pad, tile = math.min(560, W - 48), 96, 16, 64
+    local on_now, on_next = epg.at(url)
+    local bw, bh, pad, tile = math.min(560, W - 48), (on_now or on_next) and 148 or 96, 16, 64
     local x, y = 24, H - 24 - bh
     local tx = x + pad + tile + 16
     local details = { c.category }
@@ -150,6 +155,22 @@ function M.draw()
         ass_rect(x + bw - pad - 52, y + pad, 52, 22, t.red),
         ass_line(x + bw - pad - 26, y + pad + 11, 5, 13, t.background, true, 'LIVE'),
     }
+    -- What's on: title and times, a progress bar across the banner, and what's next.
+    if on_now or on_next then
+        local px, pw = x + pad, bw - 2 * pad
+        if on_now then
+            parts[#parts + 1] = ass_line(px, y + 102, 1, 17, t.foreground, true,
+                ass_text(util.utf8_cut(on_now.title, 44)))
+            parts[#parts + 1] = ass_line(x + bw - pad, y + 102, 3, 13, t.muted, false, epg.span(on_now))
+            parts[#parts + 1] = ass_rect(px, y + 110, pw, 3, t.surface)
+            local done = math.floor(pw * epg.progress(on_now) + 0.5)
+            if done > 0 then parts[#parts + 1] = ass_rect(px, y + 110, done, 3, t.accent) end
+        end
+        if on_next then
+            parts[#parts + 1] = ass_line(px, y + bh - 14, 1, 13, t.muted, false,
+                ass_text('Next ' .. os.date('%H:%M', on_next.start) .. '  ' .. util.utf8_cut(on_next.title, 34)))
+        end
+    end
     local last = state.recent[2]
     if last and last ~= url then
         parts[#parts + 1] = ass_line(x + bw - pad, y + bh - 14, 3, 13, t.muted, false,
@@ -172,18 +193,19 @@ function M.draw()
     end
     overlay.data = table.concat(parts, '\n')
     overlay:update()
-    shown = true
+    shown, pending = true, false
+    return true
 end
 
 function M.show()
     if timer then timer:kill() end
-    M.draw()
+    pending = not M.draw()
     timer = mp.add_timeout(o.banner_seconds, M.hide)
 end
 
--- Redraw only if it's up (a theme change, a star, a resize).
+-- Redraw only if it's up (a theme change, a star, a resize), or waiting for the window.
 function M.refresh()
-    if shown then M.draw() end
+    if shown or pending then M.draw() end
 end
 
 mp.observe_property('osd-dimensions', 'native', M.refresh)
